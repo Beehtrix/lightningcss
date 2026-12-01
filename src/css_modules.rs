@@ -163,7 +163,9 @@ impl Pattern {
           let stem = path.file_stem().map(|s| s.to_string_lossy()).unwrap_or_default();
           if stem.contains('.') {
             write(&stem.replace('.', "-"))?;
-          } else {
+          } else if !stem.is_empty() {
+            // Writers such as `Printer::write_ident` treat the first piece as the start of the identifier,
+            // so an empty piece must not be passed through.
             write(&stem)?;
           }
         }
@@ -553,6 +555,7 @@ pub(crate) fn hash(s: &str, at_start: bool) -> String {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use crate::stylesheet::{ParserOptions, PrinterOptions, StyleSheet};
 
   fn expand(pattern: &str, path: &str) -> String {
     Pattern::parse(pattern)
@@ -573,5 +576,22 @@ mod tests {
   fn name_segment_with_file_stem() {
     assert_eq!(expand("[name]-[hash]", "dir/foo.module.css"), "foo-module-HASH");
     assert_eq!(expand("[name]_[local]", "foo.css"), "foo_local");
+  }
+
+  #[test]
+  fn name_segment_without_filename_keeps_identifier_escaping() {
+    let mut stylesheet = StyleSheet::parse(
+      ".\\31 foo { color: red }",
+      ParserOptions {
+        css_modules: Some(Config {
+          pattern: Pattern::parse("[name][local]").unwrap(),
+          ..Default::default()
+        }),
+        ..Default::default()
+      },
+    )
+    .unwrap();
+    let res = stylesheet.to_css(PrinterOptions::default()).unwrap();
+    assert_eq!(res.code, ".\\31 foo {\n  color: red;\n}\n");
   }
 }
