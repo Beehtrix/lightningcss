@@ -19723,6 +19723,51 @@ mod tests {
       },
     );
 
+    // https://github.com/parcel-bundler/lightningcss/issues/436
+    // Targets old enough to need the legacy `-webkit-gradient()` syntax (e.g. `>=0.0%`)
+    // must not emit an extra unprefixed `image-set()` for non-gradient images.
+    let all_browsers = Browsers {
+      android: Some(2 << 16 | 1 << 8),
+      chrome: Some(4 << 16),
+      edge: Some(12 << 16),
+      firefox: Some(2 << 16),
+      ie: Some(5 << 16 | 5 << 8),
+      ios_saf: Some(3 << 16 | 2 << 8),
+      opera: Some(9 << 16),
+      safari: Some(3 << 16 | 1 << 8),
+      samsung: Some(4 << 16),
+    };
+
+    prefix_test(
+      r#"
+      .foo {
+        background-image: image-set(url("foo.png") 1x, url("bar.png") 2x);
+      }
+    "#,
+      indoc! {r#"
+      .foo {
+        background-image: -webkit-image-set(url("foo.png") 1x, url("bar.png") 2x);
+        background-image: image-set("foo.png" 1x, "bar.png" 2x);
+      }
+    "#},
+      all_browsers,
+    );
+
+    prefix_test(
+      r#"
+      .foo {
+        background: image-set(url("foo.png") 1x, url("bar.png") 2x);
+      }
+    "#,
+      indoc! {r#"
+      .foo {
+        background: -webkit-image-set(url("foo.png") 1x, url("bar.png") 2x);
+        background: image-set("foo.png" 1x, "bar.png" 2x);
+      }
+    "#},
+      all_browsers,
+    );
+
     prefix_test(
       r#"
       .foo {
