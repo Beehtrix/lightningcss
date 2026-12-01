@@ -251,7 +251,12 @@ impl<'i, T: ImageFallback<'i>> FallbackValues for SmallVec<[T; 1]> {
     let prefix_images = rgb.as_ref().unwrap_or(&self);
 
     // Legacy -webkit-gradient()
-    if prefixes.contains(VendorPrefix::WebKit) && targets.browsers.map(is_webkit_gradient).unwrap_or(false) {
+    // Only gradients have a legacy syntax. Without this check, non-gradient images such as
+    // `image-set()` are cloned unchanged and emitted as a duplicate unprefixed declaration.
+    if prefixes.contains(VendorPrefix::WebKit)
+      && targets.browsers.map(is_webkit_gradient).unwrap_or(false)
+      && prefix_images.iter().any(|item| matches!(item.get_image(), Image::Gradient(_)))
+    {
       let images: SmallVec<[T; 1]> = prefix_images
         .iter()
         .map(|item| item.get_image().get_legacy_webkit().map(|image| item.with_image(image)))
