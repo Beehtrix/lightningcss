@@ -38,5 +38,26 @@ fn bench_stylesheet_transform(c: &mut Criterion) {
   group.finish();
 }
 
-criterion_group!(benches, bench_stylesheet_parse, bench_stylesheet_transform);
+fn bench_stylesheet_transform_with_targets(c: &mut Criterion) {
+  let fixture = common::modern_syntax_fixture();
+  let mut group = c.benchmark_group("stylesheet/transform-targets");
+
+  group.throughput(Throughput::Bytes(fixture.css.len() as u64));
+  group.bench_with_input(
+    BenchmarkId::from_parameter(fixture.name),
+    fixture.css.as_str(),
+    |b, css| {
+      b.iter(|| common::transform_stylesheet_with_targets(black_box(css)));
+    },
+  );
+
+  group.finish();
+}
+
+criterion_group!(
+  benches,
+  bench_stylesheet_parse,
+  bench_stylesheet_transform,
+  bench_stylesheet_transform_with_targets
+);
 criterion_main!(benches);

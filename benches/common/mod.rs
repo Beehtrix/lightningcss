@@ -1,5 +1,6 @@
 use criterion::black_box;
 use lightningcss::stylesheet::{MinifyOptions, ParserOptions, PrinterOptions, StyleSheet};
+use lightningcss::targets::{Browsers, Targets};
 use std::fmt::Write;
 
 pub struct Fixture {
@@ -39,6 +40,41 @@ pub fn transform_stylesheet(css: &str) {
   let result = stylesheet
     .to_css(PrinterOptions {
       minify: true,
+      ..PrinterOptions::default()
+    })
+    .unwrap();
+  black_box(result);
+}
+
+/// CSS that needs vendor prefixes and syntax lowering for older browsers.
+pub fn modern_syntax_fixture() -> Fixture {
+  Fixture {
+    name: "modern-syntax",
+    css: generate_modern_syntax_fixture(128),
+  }
+}
+
+/// Minifies for older browsers, so vendor prefixing and syntax lowering
+/// (nesting, logical properties, `lab()`, media ranges...) also run.
+pub fn transform_stylesheet_with_targets(css: &str) {
+  let targets = Targets::from(Browsers {
+    chrome: Some(80 << 16),
+    firefox: Some(78 << 16),
+    safari: Some(12 << 16),
+    ios_saf: Some(12 << 16),
+    ..Browsers::default()
+  });
+  let mut stylesheet = StyleSheet::parse(css, ParserOptions::default()).unwrap();
+  stylesheet
+    .minify(MinifyOptions {
+      targets,
+      ..MinifyOptions::default()
+    })
+    .unwrap();
+  let result = stylesheet
+    .to_css(PrinterOptions {
+      minify: true,
+      targets,
       ..PrinterOptions::default()
     })
     .unwrap();
@@ -184,6 +220,54 @@ fn generated_fixture(component_count: usize, utility_count: usize) -> String {
     .unwrap();
   }
   css.push_str("}\n");
+
+  css
+}
+
+fn generate_modern_syntax_fixture(rule_count: usize) -> String {
+  let mut css = String::with_capacity(rule_count * 900);
+
+  for i in 0..rule_count {
+    let hue = (i * 23) % 360;
+    let lightness = 40 + (i % 40);
+    writeln!(
+      css,
+      r#"
+.widget-{i} {{
+  --accent: lab({lightness}% {a} {b});
+  background: oklch({lightness}% 0.12 {hue});
+  border-inline-start: 2px solid var(--accent);
+  margin-inline: auto;
+  padding-block: {padding}px;
+  inset-inline-end: 0;
+  user-select: none;
+  backdrop-filter: blur({blur}px);
+  mask-image: linear-gradient(to bottom, black, transparent);
+  transition: transform 200ms, opacity 200ms;
+
+  &:is(:hover, :focus-visible) {{
+    color: color-mix(in oklab, lab({lightness}% {a} {b}), white 20%);
+    text-decoration: underline dotted;
+  }}
+
+  & > .label:dir(rtl) {{
+    margin-inline-start: {padding}px;
+  }}
+
+  @media (width >= {width}px) {{
+    display: flex;
+    gap: {padding}px;
+  }}
+}}
+"#,
+      a = (i % 60) as i32 - 30,
+      b = (i % 40) as i32 - 20,
+      padding = 4 + (i % 12),
+      blur = 2 + (i % 8),
+      width = 480 + (i % 6) * 160,
+    )
+    .unwrap();
+  }
 
   css
 }
