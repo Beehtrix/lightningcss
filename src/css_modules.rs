@@ -158,8 +158,8 @@ impl Pattern {
           write(s)?;
         }
         Segment::Name => {
-          // The filename may be empty (e.g. the `filename` option was not provided) or not valid
-          // UTF-8, in which case there is no usable stem and `[name]` expands to nothing.
+          // Missing file stems expand to nothing (e.g. when `filename` was not provided).
+          // Non-UTF-8 stems are converted lossily.
           let stem = path.file_stem().map(|s| s.to_string_lossy()).unwrap_or_default();
           if stem.contains('.') {
             write(&stem.replace('.', "-"))?;
