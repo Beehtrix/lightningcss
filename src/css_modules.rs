@@ -580,7 +580,7 @@ mod tests {
 
   #[test]
   fn name_segment_without_filename_keeps_identifier_escaping() {
-    let mut stylesheet = StyleSheet::parse(
+    let stylesheet = StyleSheet::parse(
       ".\\31 foo { color: red }",
       ParserOptions {
         css_modules: Some(Config {
