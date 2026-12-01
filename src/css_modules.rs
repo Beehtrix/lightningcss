@@ -158,11 +158,13 @@ impl Pattern {
           write(s)?;
         }
         Segment::Name => {
-          let stem = path.file_stem().unwrap().to_str().unwrap();
+          // The filename may be empty (e.g. the `filename` option was not provided) or not valid
+          // UTF-8, in which case there is no usable stem and `[name]` expands to nothing.
+          let stem = path.file_stem().map(|s| s.to_string_lossy()).unwrap_or_default();
           if stem.contains('.') {
             write(&stem.replace('.', "-"))?;
           } else {
-            write(stem)?;
+            write(&stem)?;
           }
         }
         Segment::Local => {
@@ -545,5 +547,31 @@ pub(crate) fn hash(s: &str, at_start: bool) -> String {
     format!("_{}", hash)
   } else {
     hash
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  fn expand(pattern: &str, path: &str) -> String {
+    Pattern::parse(pattern)
+      .unwrap()
+      .write_to_string(String::new(), "HASH", Path::new(path), "local", "CONTENT")
+      .unwrap()
+  }
+
+  #[test]
+  fn name_segment_without_file_stem() {
+    // Regression test for https://github.com/parcel-bundler/lightningcss/issues/516
+    assert_eq!(expand("my-company-[name]-[hash]-[local]", ""), "my-company--HASH-local");
+    assert_eq!(expand("[name]", ".."), "");
+    assert_eq!(expand("[name]", "/"), "");
+  }
+
+  #[test]
+  fn name_segment_with_file_stem() {
+    assert_eq!(expand("[name]-[hash]", "dir/foo.module.css"), "foo-module-HASH");
+    assert_eq!(expand("[name]_[local]", "foo.css"), "foo_local");
   }
 }
