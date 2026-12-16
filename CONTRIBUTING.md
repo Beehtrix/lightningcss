@@ -54,6 +54,18 @@ rustup target add wasm32-unknown-unknown
 cargo install wasm-opt
 ```
 
+## Benchmarks
+
+Rust benchmarks live in `benches/` and run in CI with [CodSpeed](https://codspeed.io), which reports performance changes on each pull request. To run them locally with the CodSpeed CLI:
+
+```sh
+cargo install cargo-codspeed --locked
+cargo codspeed build -p lightningcss --bench transform
+codspeed run -m simulation -- cargo codspeed run -p lightningcss --bench transform
+```
+
+`cargo codspeed run -p lightningcss --bench transform` alone runs them without measurement, as a quick check.
+
 ## Website
 
 The website is built using [Parcel](https://parceljs.org). You can start the development server by running:
