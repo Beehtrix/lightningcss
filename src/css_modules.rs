@@ -158,11 +158,15 @@ impl Pattern {
           write(s)?;
         }
         Segment::Name => {
-          let stem = path.file_stem().unwrap().to_str().unwrap();
+          // Missing file stems expand to nothing (e.g. when `filename` was not provided).
+          // Non-UTF-8 stems are converted lossily.
+          let stem = path.file_stem().map(|s| s.to_string_lossy()).unwrap_or_default();
           if stem.contains('.') {
             write(&stem.replace('.', "-"))?;
-          } else {
-            write(stem)?;
+          } else if !stem.is_empty() {
+            // Writers such as `Printer::write_ident` treat the first piece as the start of the identifier,
+            // so an empty piece must not be passed through.
+            write(&stem)?;
           }
         }
         Segment::Local => {
@@ -545,5 +549,49 @@ pub(crate) fn hash(s: &str, at_start: bool) -> String {
     format!("_{}", hash)
   } else {
     hash
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use crate::stylesheet::{ParserOptions, PrinterOptions, StyleSheet};
+
+  fn expand(pattern: &str, path: &str) -> String {
+    Pattern::parse(pattern)
+      .unwrap()
+      .write_to_string(String::new(), "HASH", Path::new(path), "local", "CONTENT")
+      .unwrap()
+  }
+
+  #[test]
+  fn name_segment_without_file_stem() {
+    // Regression test for https://github.com/parcel-bundler/lightningcss/issues/516
+    assert_eq!(expand("my-company-[name]-[hash]-[local]", ""), "my-company--HASH-local");
+    assert_eq!(expand("[name]", ".."), "");
+    assert_eq!(expand("[name]", "/"), "");
+  }
+
+  #[test]
+  fn name_segment_with_file_stem() {
+    assert_eq!(expand("[name]-[hash]", "dir/foo.module.css"), "foo-module-HASH");
+    assert_eq!(expand("[name]_[local]", "foo.css"), "foo_local");
+  }
+
+  #[test]
+  fn name_segment_without_filename_keeps_identifier_escaping() {
+    let stylesheet = StyleSheet::parse(
+      ".\\31 foo { color: red }",
+      ParserOptions {
+        css_modules: Some(Config {
+          pattern: Pattern::parse("[name][local]").unwrap(),
+          ..Default::default()
+        }),
+        ..Default::default()
+      },
+    )
+    .unwrap();
+    let res = stylesheet.to_css(PrinterOptions::default()).unwrap();
+    assert_eq!(res.code, ".\\31 foo {\n  color: red;\n}\n");
   }
 }
